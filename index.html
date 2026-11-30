@@ -14,6 +14,9 @@
 <meta property="og:image" content="img/og.jpg">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<meta name="apple-mobile-web-app-title" content="PETRO.POVAR">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Golos+Text:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
@@ -665,7 +668,7 @@ dialog::backdrop{background:rgba(15,12,10,.6);backdrop-filter:blur(2px)}
 </dialog>
 
 <script src="config.js"></script>
-<script src="content.js"></script>
+<script src="content.js?v=20261130"></script>
 <script>
 (function(){
 "use strict";
@@ -687,10 +690,16 @@ function S(){return (C&&C.settings)||DEF.settings}
 
 /* ---------- content ---------- */
 function merge(c){
-  if(!c||typeof c!=="object")return DEF;
-  var out={};for(var k in DEF)out[k]=(c[k]!=null?c[k]:DEF[k]);
-  if(!Array.isArray(out.reviews)||!out.reviews.some(function(x){return x&&x.text}))out.reviews=DEF.reviews;
-  out.settings=Object.assign({},DEF.settings,c.settings||{});
+  var out;
+  if(!c||typeof c!=="object")out=JSON.parse(JSON.stringify(DEF));
+  else{
+    out={};for(var k in DEF)out[k]=(c[k]!=null?c[k]:DEF[k]);
+    if(!Array.isArray(out.reviews)||!out.reviews.some(function(x){return x&&x.text}))out.reviews=DEF.reviews;
+    out.settings=Object.assign({},DEF.settings,c.settings||{});
+    out.patches=c.patches;
+    out=JSON.parse(JSON.stringify(out));
+  }
+  if(window.PP_APPLY)window.PP_APPLY(out);
   return out;
 }
 function items(){var m={};(C.dishes||[]).forEach(function(d){m[d.id]=d});(C.sets||[]).forEach(function(s){m[s.id]=s});return m}

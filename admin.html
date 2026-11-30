@@ -8,6 +8,11 @@
 <meta name="theme-color" content="#2A2320">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="admin.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Админка PP">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
 :root{--parch:#F2E4D3;--paper:#FBF5EE;--wine:#6E1820;--wine2:#8E2A2F;--ink:#2B1A17;--muted:#6F5A50;--line:rgba(110,24,32,.16);--cocoa:#2A2320;--sage:#2F6B47;--err:#B3261E;--amber:#9A6A00;
 --sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--serif:"Old Standard TT",Georgia,"Times New Roman",serif}
@@ -31,6 +36,16 @@ h1,h2,h3{font-family:var(--serif);color:var(--wine);margin:0;line-height:1.15}
 .tab.on{background:#F4E9DC;color:var(--cocoa)}
 .tab .b{display:inline-block;min-width:20px;height:20px;line-height:20px;border-radius:10px;background:#E1574C;color:#fff;font-size:.72rem;margin-left:6px;padding:0 5px}
 main{max-width:900px;margin:0 auto;padding:16px 14px 120px}
+.a2hs{max-width:900px;margin:12px auto 0;padding:0 14px}
+.a2hs .c{display:flex;gap:12px;align-items:flex-start;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px}
+.a2hs .ic{font-size:1.6rem;line-height:1}
+.a2hs b{display:block;margin-bottom:2px}
+.a2hs p{margin:0;font-size:.9rem;color:var(--muted)}
+.a2hs .row2{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.a2hs button{border:0;border-radius:999px;padding:9px 14px;font-weight:700;font-size:.88rem}
+.a2hs .go{background:var(--wine);color:#fff}
+.a2hs .no{background:transparent;color:var(--muted);border:1px solid var(--line)}
+
 .card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .grow{flex:1;min-width:0}
@@ -127,13 +142,14 @@ textarea{min-height:90px;resize:vertical;line-height:1.45}
       <button class="tab" data-tab="settings">Настройки</button>
     </nav>
   </header>
+  <div class="a2hs hide" id="a2hs"><div class="c"><span class="ic">📲</span><div><b>Админка на экране телефона</b><p id="a2hsTxt">Добавьте админку на главный экран — будет открываться одним нажатием, как приложение.</p><div class="row2"><button class="go" type="button" id="a2hsGo">Добавить</button><button class="no" type="button" id="a2hsNo">Не сейчас</button></div></div></div></div>
   <main id="main"></main>
 </div>
 <input type="file" id="file" accept="image/*" class="hide">
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="config.js"></script>
-<script src="content.js"></script>
+<script src="content.js?v=20261130"></script>
 <script>
 (function(){
 "use strict";
@@ -194,8 +210,10 @@ var started=false,poll=null;
 function start(){
   api("/api/content").then(function(j){
     C=j.content?fillDefaults(j.content):clone(window.PP_DEFAULT);
+    var upd=window.PP_APPLY?window.PP_APPLY(C):0;
     if(!menuCat&&C.categories[0])menuCat=C.categories[0].id;
     render();
+    if(upd&&j.content){dirty();toast("Меню обновлено: новогодние блюда, новые фото и цены")}
   }).catch(function(e){toast(e.message)});
   loadOrders();
   if(!started){started=true;poll=setInterval(function(){if(!document.hidden&&token)loadOrders(true)},30000)}
@@ -446,11 +464,30 @@ function renderSettings(m){
   m.appendChild(h("div.card",null,[
     h("h2",{text:"Сброс",style:"font-size:1.4rem;margin-bottom:8px"}),
     h("p.note",{text:"Вернёт меню, сеты и тексты к исходному варианту из PDF шефа. Заказы не удалятся."}),
-    h("button.btn.s.d",{type:"button",text:"Вернуть исходное меню",on:{click:function(){if(!confirm("Точно вернуть исходное меню? Все правки цен, фото и текстов пропадут."))return;C=clone(window.PP_DEFAULT);menuCat=null;dirty();render();toast("Исходное меню восстановлено")}}})
+    h("button.btn.s.d",{type:"button",text:"Вернуть исходное меню",on:{click:function(){if(!confirm("Точно вернуть исходное меню? Все правки цен, фото и текстов пропадут."))return;C=clone(window.PP_DEFAULT);if(window.PP_APPLY)window.PP_APPLY(C);menuCat=null;dirty();render();toast("Исходное меню восстановлено")}}})
   ]));
 }
 
 boot();
+})();
+
+/* ---------- админка на главный экран ---------- */
+(function(){
+  var box=document.getElementById("a2hs");if(!box)return;
+  var standalone=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone;
+  var off=false;try{off=localStorage.getItem("pp_a2hs")==="off"}catch(e){}
+  var ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  var mobile=ios||/android/i.test(navigator.userAgent);
+  var deferred=null;
+  window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferred=e;if(!standalone&&!off)box.classList.remove("hide")});
+  if(standalone||off||!mobile)return;
+  box.classList.remove("hide");
+  document.getElementById("a2hsGo").onclick=function(){
+    if(deferred){deferred.prompt();deferred.userChoice.then(function(){deferred=null;box.classList.add("hide")});return}
+    document.getElementById("a2hsTxt").innerHTML=ios?"В Safari нажмите кнопку <b>«Поделиться»</b> (квадрат со стрелкой вверх) внизу экрана, затем <b>«На экран „Домой“»</b> и <b>«Добавить»</b>.":"Откройте меню браузера <b>⋮</b> справа вверху и выберите <b>«Добавить на главный экран»</b> или <b>«Установить приложение»</b>.";
+    this.textContent="Понятно";this.onclick=function(){box.classList.add("hide")};
+  };
+  document.getElementById("a2hsNo").onclick=function(){box.classList.add("hide");try{localStorage.setItem("pp_a2hs","off")}catch(e){}};
 })();
 </script>
 </body>

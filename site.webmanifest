@@ -1,0 +1,26 @@
+{
+ "id": "./",
+ "name": "PETRO.POVAR — шеф Қайыржан",
+ "short_name": "PETRO.POVAR",
+ "description": "Банкеты, фуршеты и сеты от шефа в Петропавловске",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#15110E",
+ "theme_color": "#15110E",
+ "lang": "ru",
+ "icons": [
+  {
+   "src": "img/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "img/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  }
+ ]
+}

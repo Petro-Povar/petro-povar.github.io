@@ -136,3 +136,48 @@ window.PP_DEFAULT = {
     { name: "Қонақ", note: "той", text: "Қайыржан, сәлеметсізбе! Кешегі күн үшін сізге алғысымыз шексіз, барлығы өте дәмді, әдемі, керек болды. Қонақтар барлығы тек жақсы отзывтарын айтып, тойып, қуанып кетті. Отбасыңызға амандық, жұмысыңызға табыс тілеймін. Көп, көп рахмет сізге және сіздің командаңызға!" }
   ]
 };
+
+/* ---------- Обновления меню (применяются один раз к меню из базы) ----------
+   Сайт и админка применяют каждое обновление, которого ещё нет в списке content.patches.
+   Как только повар откроет админку, она сама сохранит обновлённое меню в базу. */
+(function(){
+  function charm(p){ // цены на …490 / …990, не выше прежней: 8 000 → 7 990, 6 050 → 5 990
+    p = Math.round(+p || 0);
+    if (p < 1000 || p % 500 === 490) return p;
+    return Math.floor((p + 10) / 500) * 500 - 10;
+  }
+  function byId(list, id){ for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return list[i]; return null; }
+  window.PP_PATCHES = [
+    { id: "2026-12-newyear", run: function(c){
+      if (!byId(c.categories, "ny")) c.categories.unshift({ id: "ny", name: "Новый год" });
+      [
+        { id: "ny1", cat: "ny", name: "Ёлка из мандаринов", desc: "Праздничная ёлка из свежих мандаринов: украшение новогоднего стола", portion: "вес 3 кг", price: 24490, img: "img/d/ny-elka.webp" },
+        { id: "ny2", cat: "ny", name: "Рыбный микс", desc: "Креветки, рулетики из сёмги и шпината, губеры, шарики из сёмги", portion: "", price: 7490, img: "img/d/ny-ryba.webp" },
+        { id: "ny3", cat: "ny", name: "Детский сет", desc: "Куриные шашлычки, наггетсы и картофель фри", portion: "вес 650 г", price: 4990, img: "img/d/ny-kids.webp" }
+      ].forEach(function(d){ if (!byId(c.dishes, d.id)) c.dishes.push(d); });
+    } },
+    { id: "2026-12-photos", run: function(c){
+      var d;
+      if ((d = byId(c.dishes, "d41")) && (!d.img || d.img === "img/d/d41.webp")) d.img = "img/d/d41-hq.webp";
+      if ((d = byId(c.dishes, "d62")) && !d.img) d.img = "img/d/d62.webp";
+      if ((d = byId(c.dishes, "d63")) && !d.img) d.img = "img/d/d63.webp";
+    } },
+    { id: "2026-12-price990", run: function(c){
+      (c.dishes || []).forEach(function(d){ if (d) d.price = charm(d.price); });
+      (c.sets || []).forEach(function(s){ if (s) s.price = charm(s.price); });
+    } }
+  ];
+  /* Применяет новые обновления к копии меню. Возвращает число применённых. */
+  window.PP_APPLY = function(c){
+    if (!c || typeof c !== "object") return 0;
+    ["categories", "dishes", "sets"].forEach(function(k){ if (!Array.isArray(c[k])) c[k] = []; });
+    var done = Array.isArray(c.patches) ? c.patches.slice() : [], n = 0;
+    window.PP_PATCHES.forEach(function(p){
+      if (done.indexOf(p.id) > -1) return;
+      try { p.run(c); } catch (e) {}
+      done.push(p.id); n++;
+    });
+    c.patches = done;
+    return n;
+  };
+})();
