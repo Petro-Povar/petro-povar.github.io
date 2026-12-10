@@ -330,6 +330,14 @@ dialog::backdrop{background:rgba(15,12,10,.6);backdrop-filter:blur(2px)}
 .slot[disabled] b{text-decoration:line-through}
 .slot small{font:500 .64rem/1 var(--sans);color:var(--muted)}
 .slot.on small{color:inherit;opacity:.85}
+.slot.tk{cursor:pointer;opacity:1;background:transparent;border-style:dashed}
+.slot.tk b{text-decoration:line-through;opacity:.6}
+.slot.tk small{color:var(--ink);font-weight:700}
+.who{border:1px solid var(--line);padding:14px;margin-bottom:12px;border-radius:2px}
+.who h4{margin:0 0 8px;font:700 1rem/1.2 var(--sans)}
+.who dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 12px;font-size:.92rem}
+.who dt{color:var(--muted)}.who dd{margin:0;word-break:break-word}
+.whob{display:flex;flex-wrap:wrap;gap:8px}.whob .btn{flex:1 1 auto;min-height:42px;padding:8px 12px}
 .slotfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:.82rem;color:var(--muted)}
 .dform .seg span,.opt .seg span{color:var(--ink);border-color:var(--line)}
 .dform .seg input:checked+span,.opt .seg input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -537,7 +545,7 @@ dialog::backdrop{background:rgba(15,12,10,.6);backdrop-filter:blur(2px)}
         <div class="f"><label for="rGuests">Гостей</label><input id="rGuests" name="guests" type="number" inputmode="numeric" min="1" max="2000" placeholder="30"></div>
       </div>
       <div class="f"><label for="rName">Ваше имя</label><input id="rName" name="name" autocomplete="name" maxlength="80"><span class="msg">Напишите, как к вам обращаться</span></div>
-      <div class="f"><label for="rPhone">Телефон</label><input id="rPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 (7__) ___-__-__"><span class="msg">Нужен номер из 11 цифр, например +7 705 123 45 67</span></div>
+      <div class="f"><label for="rPhone">Телефон</label><input id="rPhone" name="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="+7 (7__) ___-__-__"><span class="msg">Нужен номер из 11 цифр, например +7 705 123 45 67</span></div>
       <div class="f"><label for="rCom">Пожелания</label><textarea id="rCom" name="comment" maxlength="1000" placeholder="Место, формат, любимые блюда"></textarea></div>
       <div class="hp" aria-hidden="true"><label>Сайт <input name="website" tabindex="-1" autocomplete="off"></label></div>
       <button class="btn btn-gold btn-block" type="submit" id="reqBtn">Отправить заявку</button>
@@ -610,7 +618,7 @@ dialog::backdrop{background:rgba(15,12,10,.6);backdrop-filter:blur(2px)}
           <div class="f"><label for="oName">Имя</label><input id="oName" name="name" autocomplete="name" maxlength="80"><span class="msg">Напишите имя</span></div>
           <div class="f"><label for="oGuests">Гостей</label><input id="oGuests" name="guests" type="number" inputmode="numeric" min="1" max="2000" placeholder="10"></div>
         </div>
-        <div class="f"><label for="oPhone">Телефон</label><input id="oPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 (7__) ___-__-__"><span class="msg">Нужен номер из 11 цифр</span></div>
+        <div class="f"><label for="oPhone">Телефон</label><input id="oPhone" name="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="+7 (7__) ___-__-__"><span class="msg">Нужен номер из 11 цифр</span></div>
         <div class="f"><label for="oCom">Комментарий</label><textarea id="oCom" name="comment" maxlength="1000" placeholder="Например: без лука, нужна посуда"></textarea></div>
         <div class="hp" aria-hidden="true"><label>Сайт <input name="website" tabindex="-1" autocomplete="off"></label></div>
         <button class="btn btn-dark btn-block" type="submit" id="ordBtn">Отправить заказ</button>
@@ -621,6 +629,11 @@ dialog::backdrop{background:rgba(15,12,10,.6);backdrop-filter:blur(2px)}
 </dialog>
 
 <!-- Готово -->
+<dialog id="dWho" aria-labelledby="dWhoT">
+  <div class="dh"><h3 id="dWhoT">Чья заявка</h3><button class="x" type="button" data-close aria-label="Закрыть"><svg><use href="#i-x"/></svg></button></div>
+  <div class="db" id="whoBody"></div>
+</dialog>
+
 <dialog id="dDone" aria-labelledby="dDoneT">
   <div class="dh"><h3 id="dDoneT">Заказ принят</h3><button class="x" type="button" data-close aria-label="Закрыть"><svg><use href="#i-x"/></svg></button></div>
   <div class="db center">
@@ -837,8 +850,18 @@ function digits(v){return String(v||"").replace(/\D/g,"")}
 function normPhone(v){var d=digits(v);if(d.length===10)d="7"+d;if(d.length===11&&d[0]==="8")d="7"+d.slice(1);return d}
 function fmtPhone(d){var o="+7";if(d.length>1)o+=" ("+d.slice(1,4);if(d.length>=4)o+=")";if(d.length>4)o+=" "+d.slice(4,7);if(d.length>7)o+="-"+d.slice(7,9);if(d.length>9)o+="-"+d.slice(9,11);return o}
 function maskPhone(el){
-  el.addEventListener("input",function(){var d=digits(el.value);if(!d){el.value="";return}if(d[0]==="8")d="7"+d.slice(1);if(d[0]!=="7"||/^7[014]/.test(d))d="7"+d;el.value=fmtPhone(d.slice(0,11))});
-  el.addEventListener("blur",function(){var n=normPhone(el.value);if(n.length===11)el.value=fmtPhone(n)});
+  el._d=digits(el.value);
+  el.addEventListener("input",function(e){
+    var del=!!(e&&e.inputType&&e.inputType.indexOf("delete")===0);
+    var atEnd=el.selectionStart==null||el.selectionStart>=el.value.length;
+    var d=digits(el.value);
+    if(del&&d===el._d&&d.length)d=d.slice(0,-1);
+    if(!d||(del&&d.length<=1)){el.value="";el._d="";return}
+    if(!del){if(d[0]==="8")d="7"+d.slice(1);if(d[0]!=="7"||/^7[014]/.test(d))d="7"+d}
+    d=d.slice(0,11);el._d=d;
+    if(atEnd)el.value=fmtPhone(d);
+  });
+  el.addEventListener("blur",function(){var n=normPhone(el.value);if(n.length===11)el.value=fmtPhone(n);el._d=digits(el.value)});
 }
 function isoPlus(days){var d=new Date();d.setDate(d.getDate()+days);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function ruDate(iso){if(!iso)return "";var p=iso.split("-");return p[2]+"."+p[1]+"."+p[0]}
@@ -856,14 +879,31 @@ function loadBusy(){
 function renderSlots(){
   var d=$("#oDate").value,cur=$("#oTime").value,n=0;
   $("#slots").innerHTML=slotTimes().map(function(t){
-    var taken=!!(d&&busy[d+" "+t]);if(taken)n++;
-    return '<button type="button" class="slot'+(cur===t&&!taken?" on":"")+'" data-time="'+t+'"'+(taken?' disabled':"")+'><b>'+t+'</b>'+(taken?'<small>занято</small>':"")+'</button>';
+    var taken=!!(d&&busy[d+" "+t]);if(taken)n++;var adm=taken&&admTok();
+    return '<button type="button" class="slot'+(cur===t&&!taken?" on":"")+(adm?" tk":"")+'" data-time="'+t+'"'+(adm?' data-taken="1" title="Посмотреть, чья заявка"':taken?' disabled':"")+'><b>'+t+'</b>'+(taken?'<small>'+(adm?'кто? ›':'занято')+'</small>':"")+'</button>';
   }).join("");
   if(cur&&d&&busy[d+" "+cur]){$("#oTime").value="";cur=""}
   var note=$("#slotNote"),tk=d?slotTimes().filter(function(t){return busy[d+" "+t]}):[];
   note.textContent=!d?"Сначала выберите дату":tk.length?"Занято: "+tk.join(", "):"Все часы свободны";
   var inp=$("#oTime");
   if(!inp.classList.contains("vh")&&cur)inp.value=cur;
+}
+function admTok(){try{return localStorage.getItem("pp_admin_token")||""}catch(e){return ""}}
+var STN={new:"Новый",confirmed:"Подтверждён",done:"Выполнен",cancelled:"Отменён"};
+function whoSlot(d,t){
+  var box=$("#whoBody");$("#dWhoT").textContent="Занято: "+ruDate(d)+", "+t;box.innerHTML='<p class="sub">Загрузка…</p>';openD("dWho");
+  fetch(API+"/api/admin/orders?limit=300",{headers:{Authorization:"Bearer "+admTok()},cache:"no-store"}).then(function(r){
+    if(r.status===401)throw new Error("Войдите в админку заново — и снова нажмите на время");
+    return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.error||("Ошибка "+r.status));return j});
+  }).then(function(j){
+    var list=(j.orders||[]).filter(function(o){var x=o.data||{};return x.date===d&&x.time===t&&(o.status==="new"||o.status==="confirmed")});
+    if(!list.length){box.innerHTML='<p class="sub">На это время активных заявок не нашлось — возможно, её уже отменили.</p>';return}
+    box.innerHTML=list.map(function(o){var x=o.data||{},ph=String(o.phone||"");
+      var rows=[["Имя",o.name],["Телефон",ph.length===11?fmtPhone(ph):ph],["Формат",x.format],["Повод",x.occasion],["Гостей",x.guests],["Адрес",x.address],["Комментарий",x.comment],["Сумма",o.total?fmt(o.total):""],["Статус",STN[o.status]||o.status]].filter(function(r){return r[1]});
+      var wa="https://wa.me/"+ph+"?text="+encodeURIComponent("Здравствуйте, "+(o.name||"")+"! Это шеф Қайыржан (PETRO.POVAR), по вашей заявке №"+o.id+" на "+ruDate(d)+", "+t+".");
+      return '<div class="who"><h4>'+(o.kind==="order"?"Заказ":"Заявка")+' №'+o.id+'</h4><dl>'+rows.map(function(r){return '<dt>'+esc(r[0])+'</dt><dd>'+esc(String(r[1]))+'</dd>'}).join("")+'</dl>'+
+        '<div class="whob"><a class="btn btn-wa" href="'+esc(wa)+'" target="_blank" rel="noopener">WhatsApp</a><a class="btn btn-line" href="tel:+'+esc(ph)+'">Позвонить</a><a class="btn btn-line" href="admin.html#o'+o.id+'">В админке</a></div></div>'}).join("");
+  }).catch(function(e){box.innerHTML='<p class="sub">'+esc(e.message||"Не удалось загрузить")+'</p>'});
 }
 function minDays(fmtVal){return fmtVal==="Банкет"?5:2}
 function updDateMin(){
@@ -967,6 +1007,7 @@ function applyTheme(t){var r=document.documentElement,real=t==="auto"?(matchMedi
 document.addEventListener("click",function(e){
   var t=e.target.closest("[data-add],[data-sub],[data-open],[data-close],.chip,.slot");
   if(!t)return;
+  if(t.classList.contains("slot")&&t.dataset.taken){whoSlot($("#oDate").value,t.dataset.time);return}
   if(t.classList.contains("slot")){$("#oTime").value=t.dataset.time;bad($("#oTime"),false);renderSlots();return}
   if(t.dataset.add!=null){change(t.dataset.add,1);return}
   if(t.dataset.sub!=null){change(t.dataset.sub,-1);return}
@@ -1002,7 +1043,8 @@ applyTheme(th);
 var hdr=$("#hdr");addEventListener("scroll",function(){hdr.classList.toggle("scrolled",scrollY>8);fabSync()},{passive:true});
 $("#yr").textContent=new Date().getFullYear();
 // remember name/phone between orders
-["oName","oPhone","rName","rPhone"].forEach(function(id){var el=document.getElementById(id),k="pp_"+id.slice(1).toLowerCase();var v=LS.get(k,"");if(v&&!el.value)el.value=v;el.addEventListener("change",function(){LS.set(k,el.value)})});
+try{localStorage.removeItem("pp_phone")}catch(e){}
+["oName","rName"].forEach(function(id){var el=document.getElementById(id),k="pp_"+id.slice(1).toLowerCase();var v=LS.get(k,"");if(v&&!el.value)el.value=v;el.addEventListener("change",function(){LS.set(k,el.value)})});
 
 /* ---------- boot ---------- */
 var cached=LS.get("pp_content",null);

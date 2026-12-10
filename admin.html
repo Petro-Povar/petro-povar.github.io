@@ -302,6 +302,8 @@ function loadOrders(silent){
     var n=counts.new||0,b=$("#newCnt");b.textContent=n;b.classList.toggle("hide",!n);
     document.title=(n?"("+n+") ":"")+"Админка — PETRO.POVAR";
     if(tab==="orders")render();
+    var hm=/^#o(\d+)$/.exec(location.hash||"");
+    if(hm&&!silent){var oo=orders.find(function(x){return String(x.id)===hm[1]});if(oo){if(tab!=="orders"&&typeof setTab==="function")setTab("orders");ordFilter="all";render();setTimeout(function(){var el=document.getElementById("o"+hm[1]);if(el){el.scrollIntoView({block:"center",behavior:"smooth"});el.style.outline="3px solid #c9a24a";setTimeout(function(){el.style.outline=""},4000)}},80)}try{history.replaceState(null,"",location.pathname)}catch(e){}}
   }).catch(function(e){if(!silent)toast(e.message)});
 }
 function renderOrders(m){
@@ -318,7 +320,7 @@ function renderOrders(m){
     add("Формат",d.format);add("Повод",d.occasion);add("Дата",d.date?d.date.split("-").reverse().join(".")+(d.time?", "+d.time:""):"");add("Адрес",d.address);add("Гостей",d.guests);add("Комментарий",d.comment);
     var its=(d.items||[]).map(function(i){return h("li",null,[h("span",{text:i.name+" × "+i.qty}),h("b",{text:fmt(i.price*i.qty)})])});
     var wa="https://wa.me/"+o.phone+"?text="+encodeURIComponent("Здравствуйте, "+o.name+"! Это шеф Қайыржан (PETRO.POVAR), по вашему "+(o.kind==="order"?"заказу":"обращению")+" №"+o.id+".");
-    m.appendChild(h("div.card.ord"+(o.status==="new"?".new":""),null,[
+    m.appendChild(h("div.card.ord"+(o.status==="new"?".new":""),{id:"o"+o.id},[
       h("div.row",null,[h("div.grow",null,[h("h3",null,[(o.kind==="order"?"Заказ":"Заявка")+" №"+o.id,h("span.badge."+o.status,{text:ST[o.status]||o.status})]),h("div.meta",{text:when})]),sel]),
       h("dl.kv",null,[h("dt",{text:"Имя"}),h("dd",{text:o.name}),h("dt",{text:"Телефон"}),h("dd",{text:pv(o.phone)})].concat(kv)),
       its.length?h("ul",null,its):null,
