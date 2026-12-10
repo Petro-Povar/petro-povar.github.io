@@ -90,6 +90,17 @@ textarea{min-height:90px;resize:vertical;line-height:1.45}
 .ord ul{margin:8px 0;padding:0;list-style:none}
 .ord li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:.95rem}
 .ord .tot{display:flex;justify-content:space-between;font-weight:700;font-size:1.05rem;margin-top:6px}
+.cal-days{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;margin-bottom:4px}
+.cal-days button{flex:none;height:50px;min-width:64px;padding:0 10px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-weight:700;font-size:.92rem;line-height:1.1}
+.cal-days button small{display:block;font-weight:500;font-size:.72rem;color:var(--muted)}
+.cal-days button.on{background:var(--wine);border-color:var(--wine);color:#fff}.cal-days button.on small{color:#fff;opacity:.85}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.sl{min-height:58px;border-radius:12px;border:1px dashed var(--line);background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:700;font-size:.95rem;padding:4px}
+.sl small{font-weight:500;font-size:.72rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl.bz{border:1.5px solid var(--wine);background:var(--paper);color:var(--wine);cursor:pointer}
+.sl.bz small{color:var(--ink);font-weight:600}
+.sl.bz.on{background:var(--wine);color:#fff}.sl.bz.on small{color:#fff}
+.sl.bz.nw::after{content:"новый";font-size:.62rem;font-weight:700;color:#fff;background:#c0392b;border-radius:6px;padding:0 5px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:.95rem;margin:8px 0}
 .kv dt{color:var(--muted)}.kv dd{margin:0;font-weight:500;word-break:break-word}
 .ord.new{border-color:var(--wine);box-shadow:0 0 0 2px rgba(110,24,32,.12)}
@@ -136,6 +147,7 @@ textarea{min-height:90px;resize:vertical;line-height:1.45}
     <div class="in"><b>PETRO.POVAR</b><span class="pill" id="saveSt">Сохранено</span><a href="./" target="_blank" rel="noopener">Сайт ↗</a></div>
     <nav class="tabs" id="tabs">
       <button class="tab on" data-tab="orders">Заказы<span class="b hide" id="newCnt">0</span></button>
+      <button class="tab" data-tab="cal">График</button>
       <button class="tab" data-tab="menu">Меню</button>
       <button class="tab" data-tab="sets">Сеты</button>
       <button class="tab" data-tab="texts">Тексты</button>
@@ -283,10 +295,11 @@ function resize(file,max){
 function mv(arr,i,d){var j=i+d;if(j<0||j>=arr.length)return;var t=arr[i];arr[i]=arr[j];arr[j]=t;dirty();render()}
 
 /* ---------- render ---------- */
-document.getElementById("tabs").addEventListener("click",function(e){var t=e.target.closest(".tab");if(!t)return;tab=t.dataset.tab;document.querySelectorAll(".tab").forEach(function(b){b.classList.toggle("on",b===t)});render();scrollTo(0,0);if(tab==="orders")loadOrders()});
+document.getElementById("tabs").addEventListener("click",function(e){var t=e.target.closest(".tab");if(!t)return;tab=t.dataset.tab;document.querySelectorAll(".tab").forEach(function(b){b.classList.toggle("on",b===t)});render();scrollTo(0,0);if(tab==="orders"||tab==="cal")loadOrders()});
 function render(){
   var m=$("#main");m.innerHTML="";
   if(tab==="orders")return renderOrders(m);
+  if(tab==="cal")return renderCal(m);
   if(!C){m.appendChild(h("p.empty",{text:"Загрузка…"}));return}
   ({menu:renderMenu,sets:renderSets,texts:renderTexts,reviews:renderReviews,settings:renderSettings})[tab](m);
 }
@@ -301,7 +314,7 @@ function loadOrders(silent){
     lastMax=mx;
     var n=counts.new||0,b=$("#newCnt");b.textContent=n;b.classList.toggle("hide",!n);
     document.title=(n?"("+n+") ":"")+"Админка — PETRO.POVAR";
-    if(tab==="orders")render();
+    if(tab==="orders"||tab==="cal")render();
     var hm=/^#o(\d+)$/.exec(location.hash||"");
     if(hm&&!silent){var oo=orders.find(function(x){return String(x.id)===hm[1]});if(oo){if(tab!=="orders"&&typeof setTab==="function")setTab("orders");ordFilter="all";render();setTimeout(function(){var el=document.getElementById("o"+hm[1]);if(el){el.scrollIntoView({block:"center",behavior:"smooth"});el.style.outline="3px solid #c9a24a";setTimeout(function(){el.style.outline=""},4000)}},80)}try{history.replaceState(null,"",location.pathname)}catch(e){}}
   }).catch(function(e){if(!silent)toast(e.message)});
@@ -328,6 +341,51 @@ function renderOrders(m){
       h("div.row",{style:"margin-top:12px"},[h("a.btn.g.s",{href:wa,target:"_blank",rel:"noopener",text:"WhatsApp"}),h("a.btn.s",{href:"tel:+"+o.phone,text:"Позвонить"}),h("span.grow"),h("button.btn.s.d",{type:"button",text:"Удалить",on:{click:function(){if(!confirm("Удалить "+(o.kind==="order"?"заказ":"заявку")+" №"+o.id+" навсегда?"))return;api("/api/admin/orders/"+o.id,{method:"DELETE"}).then(function(){toast("Удалено");loadOrders()}).catch(function(e){toast(e.message)})}}})])
     ]));
   });
+}
+
+/* calendar */
+var calDate=null,calSel=null;
+function isoD(dt){return dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0")}
+function ruD(iso){var p=iso.split("-");return p[2]+"."+p[1]+"."+p[0]}
+var WD=["вс","пн","вт","ср","чт","пт","сб"];
+function activeOrd(){return orders.filter(function(o){var d=o.data||{};return d.date&&(o.status==="new"||o.status==="confirmed")})}
+function renderCal(m){
+  var act=activeOrd(),today=isoD(new Date());
+  var byDate={};act.forEach(function(o){var d=o.data.date;(byDate[d]=byDate[d]||[]).push(o)});
+  var dates=Object.keys(byDate).filter(function(d){return d>=today}).sort();
+  if(!calDate)calDate=dates[0]||today;
+  var inpD=h("input",{type:"date",value:calDate,style:"max-width:200px"});
+  inpD.addEventListener("change",function(){if(inpD.value){calDate=inpD.value;calSel=null;render()}});
+  m.appendChild(h("div.card",null,[
+    h("h3",{text:"График по дням",style:"margin:0 0 4px"}),
+    h("p.note",{text:"Выберите день и нажмите на занятое время — увидите, чья заявка.",style:"margin:0 0 10px"}),
+    h("div.row",null,[inpD,h("button.btn.s",{type:"button",text:"Сегодня",on:{click:function(){calDate=today;calSel=null;render()}}})])
+  ]));
+  if(dates.length)m.appendChild(h("div.cal-days",null,dates.map(function(d){var dt=new Date(d+"T00:00");return h("button"+(d===calDate?".on":""),{type:"button",on:{click:function(){calDate=d;calSel=null;render()}}},[d.slice(8)+"."+d.slice(5,7),h("small",{text:WD[dt.getDay()]+" · "+byDate[d].length})])})));
+  else m.appendChild(h("p.note",{text:"Предстоящих заявок с датой пока нет."}));
+  var day=byDate[calDate]||[],times=[],t;for(t=10;t<=23;t++)times.push((t<10?"0":"")+t+":00");
+  var extra=day.filter(function(o){return times.indexOf(o.data.time)<0});
+  var dt0=new Date(calDate+"T00:00");
+  m.appendChild(h("h3",{text:ruD(calDate)+", "+WD[dt0.getDay()]+" — "+(day.length?day.length+" "+(day.length===1?"заявка":day.length<5?"заявки":"заявок"):"свободно"),style:"margin:8px 2px 10px"}));
+  m.appendChild(h("div.slots",null,times.map(function(tt){
+    var os=day.filter(function(o){return o.data.time===tt});
+    if(!os.length)return h("div.sl",null,[tt,h("small",{text:"свободно"})]);
+    var o=os[0];
+    return h("button.sl.bz"+(calSel===o.id?".on":"")+(o.status==="new"?".nw":""),{type:"button",on:{click:function(){calSel=calSel===o.id?null:o.id;render();setTimeout(function(){var el=document.getElementById("calD");if(el)el.scrollIntoView({block:"nearest",behavior:"smooth"})},30)}}},[tt,h("small",{text:(o.name||"Без имени")+(os.length>1?" +"+(os.length-1):"")})]);
+  })));
+  if(extra.length)m.appendChild(h("div.card",{style:"margin-top:12px"},[h("b",{text:"Другое время"})].concat(extra.map(function(o){return h("button.btn.s",{type:"button",style:"margin:8px 8px 0 0",text:(o.data.time||"без времени")+" — "+(o.name||""),on:{click:function(){calSel=o.id;render()}}})}))));
+  var sel=day.filter(function(o){return o.id===calSel});
+  if(sel.length){
+    var o=sel[0],d=o.data||{},kv=[];function add(k,v){if(v){kv.push(h("dt",{text:k}));kv.push(h("dd",{text:String(v)}))}}
+    add("Имя",o.name);add("Телефон",pv(o.phone));add("Время",ruD(calDate)+", "+(d.time||""));add("Формат",d.format);add("Повод",d.occasion);add("Гостей",d.guests);add("Адрес",d.address);add("Комментарий",d.comment);add("Сумма",o.total?fmt(o.total):"");add("Статус",ST[o.status]||o.status);
+    var wa="https://wa.me/"+o.phone+"?text="+encodeURIComponent("Здравствуйте, "+o.name+"! Это шеф Қайыржан (PETRO.POVAR), по вашему "+(o.kind==="order"?"заказу":"обращению")+" №"+o.id+" на "+ruD(calDate)+(d.time?", "+d.time:"")+".");
+    var its=(d.items||[]).map(function(i){return h("li",null,[h("span",{text:i.name+" × "+i.qty}),h("b",{text:fmt(i.price*i.qty)})])});
+    m.appendChild(h("div.card.ord",{id:"calD",style:"margin-top:12px"},[
+      h("h3",null,[(o.kind==="order"?"Заказ":"Заявка")+" №"+o.id,h("span.badge."+o.status,{text:ST[o.status]||o.status})]),
+      h("dl.kv",null,kv),its.length?h("ul",null,its):null,
+      h("div.row",{style:"margin-top:12px"},[h("a.btn.g.s",{href:wa,target:"_blank",rel:"noopener",text:"WhatsApp"}),h("a.btn.s",{href:"tel:+"+o.phone,text:"Позвонить"}),h("button.btn.s",{type:"button",text:"Открыть заказ",on:{click:function(){tab="orders";ordFilter="all";document.querySelectorAll(".tab").forEach(function(b){b.classList.toggle("on",b.dataset.tab==="orders")});render();setTimeout(function(){var el=document.getElementById("o"+o.id);if(el){el.scrollIntoView({block:"center",behavior:"smooth"});el.style.outline="3px solid #c9a24a";setTimeout(function(){el.style.outline=""},3000)}},60)}}})])
+    ]));
+  }
 }
 
 /* menu */

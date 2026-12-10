@@ -330,14 +330,6 @@ dialog::backdrop{background:rgba(15,12,10,.6);backdrop-filter:blur(2px)}
 .slot[disabled] b{text-decoration:line-through}
 .slot small{font:500 .64rem/1 var(--sans);color:var(--muted)}
 .slot.on small{color:inherit;opacity:.85}
-.slot.tk{cursor:pointer;opacity:1;background:transparent;border-style:dashed}
-.slot.tk b{text-decoration:line-through;opacity:.6}
-.slot.tk small{color:var(--ink);font-weight:700}
-.who{border:1px solid var(--line);padding:14px;margin-bottom:12px;border-radius:2px}
-.who h4{margin:0 0 8px;font:700 1rem/1.2 var(--sans)}
-.who dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 12px;font-size:.92rem}
-.who dt{color:var(--muted)}.who dd{margin:0;word-break:break-word}
-.whob{display:flex;flex-wrap:wrap;gap:8px}.whob .btn{flex:1 1 auto;min-height:42px;padding:8px 12px}
 .slotfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:.82rem;color:var(--muted)}
 .dform .seg span,.opt .seg span{color:var(--ink);border-color:var(--line)}
 .dform .seg input:checked+span,.opt .seg input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -629,11 +621,6 @@ dialog::backdrop{background:rgba(15,12,10,.6);backdrop-filter:blur(2px)}
 </dialog>
 
 <!-- Готово -->
-<dialog id="dWho" aria-labelledby="dWhoT">
-  <div class="dh"><h3 id="dWhoT">Чья заявка</h3><button class="x" type="button" data-close aria-label="Закрыть"><svg><use href="#i-x"/></svg></button></div>
-  <div class="db" id="whoBody"></div>
-</dialog>
-
 <dialog id="dDone" aria-labelledby="dDoneT">
   <div class="dh"><h3 id="dDoneT">Заказ принят</h3><button class="x" type="button" data-close aria-label="Закрыть"><svg><use href="#i-x"/></svg></button></div>
   <div class="db center">
@@ -879,31 +866,14 @@ function loadBusy(){
 function renderSlots(){
   var d=$("#oDate").value,cur=$("#oTime").value,n=0;
   $("#slots").innerHTML=slotTimes().map(function(t){
-    var taken=!!(d&&busy[d+" "+t]);if(taken)n++;var adm=taken&&admTok();
-    return '<button type="button" class="slot'+(cur===t&&!taken?" on":"")+(adm?" tk":"")+'" data-time="'+t+'"'+(adm?' data-taken="1" title="Посмотреть, чья заявка"':taken?' disabled':"")+'><b>'+t+'</b>'+(taken?'<small>'+(adm?'кто? ›':'занято')+'</small>':"")+'</button>';
+    var taken=!!(d&&busy[d+" "+t]);if(taken)n++;
+    return '<button type="button" class="slot'+(cur===t&&!taken?" on":"")+'" data-time="'+t+'"'+(taken?' disabled':"")+'><b>'+t+'</b>'+(taken?'<small>занято</small>':"")+'</button>';
   }).join("");
   if(cur&&d&&busy[d+" "+cur]){$("#oTime").value="";cur=""}
   var note=$("#slotNote"),tk=d?slotTimes().filter(function(t){return busy[d+" "+t]}):[];
   note.textContent=!d?"Сначала выберите дату":tk.length?"Занято: "+tk.join(", "):"Все часы свободны";
   var inp=$("#oTime");
   if(!inp.classList.contains("vh")&&cur)inp.value=cur;
-}
-function admTok(){try{return localStorage.getItem("pp_admin_token")||""}catch(e){return ""}}
-var STN={new:"Новый",confirmed:"Подтверждён",done:"Выполнен",cancelled:"Отменён"};
-function whoSlot(d,t){
-  var box=$("#whoBody");$("#dWhoT").textContent="Занято: "+ruDate(d)+", "+t;box.innerHTML='<p class="sub">Загрузка…</p>';openD("dWho");
-  fetch(API+"/api/admin/orders?limit=300",{headers:{Authorization:"Bearer "+admTok()},cache:"no-store"}).then(function(r){
-    if(r.status===401)throw new Error("Войдите в админку заново — и снова нажмите на время");
-    return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.error||("Ошибка "+r.status));return j});
-  }).then(function(j){
-    var list=(j.orders||[]).filter(function(o){var x=o.data||{};return x.date===d&&x.time===t&&(o.status==="new"||o.status==="confirmed")});
-    if(!list.length){box.innerHTML='<p class="sub">На это время активных заявок не нашлось — возможно, её уже отменили.</p>';return}
-    box.innerHTML=list.map(function(o){var x=o.data||{},ph=String(o.phone||"");
-      var rows=[["Имя",o.name],["Телефон",ph.length===11?fmtPhone(ph):ph],["Формат",x.format],["Повод",x.occasion],["Гостей",x.guests],["Адрес",x.address],["Комментарий",x.comment],["Сумма",o.total?fmt(o.total):""],["Статус",STN[o.status]||o.status]].filter(function(r){return r[1]});
-      var wa="https://wa.me/"+ph+"?text="+encodeURIComponent("Здравствуйте, "+(o.name||"")+"! Это шеф Қайыржан (PETRO.POVAR), по вашей заявке №"+o.id+" на "+ruDate(d)+", "+t+".");
-      return '<div class="who"><h4>'+(o.kind==="order"?"Заказ":"Заявка")+' №'+o.id+'</h4><dl>'+rows.map(function(r){return '<dt>'+esc(r[0])+'</dt><dd>'+esc(String(r[1]))+'</dd>'}).join("")+'</dl>'+
-        '<div class="whob"><a class="btn btn-wa" href="'+esc(wa)+'" target="_blank" rel="noopener">WhatsApp</a><a class="btn btn-line" href="tel:+'+esc(ph)+'">Позвонить</a><a class="btn btn-line" href="admin.html#o'+o.id+'">В админке</a></div></div>'}).join("");
-  }).catch(function(e){box.innerHTML='<p class="sub">'+esc(e.message||"Не удалось загрузить")+'</p>'});
 }
 function minDays(fmtVal){return fmtVal==="Банкет"?5:2}
 function updDateMin(){
@@ -1007,7 +977,6 @@ function applyTheme(t){var r=document.documentElement,real=t==="auto"?(matchMedi
 document.addEventListener("click",function(e){
   var t=e.target.closest("[data-add],[data-sub],[data-open],[data-close],.chip,.slot");
   if(!t)return;
-  if(t.classList.contains("slot")&&t.dataset.taken){whoSlot($("#oDate").value,t.dataset.time);return}
   if(t.classList.contains("slot")){$("#oTime").value=t.dataset.time;bad($("#oTime"),false);renderSlots();return}
   if(t.dataset.add!=null){change(t.dataset.add,1);return}
   if(t.dataset.sub!=null){change(t.dataset.sub,-1);return}
