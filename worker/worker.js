@@ -102,18 +102,34 @@ export default {
           return json({ url: url.origin + "/img/" + id }, 200, cors);
         }
         if (p === "/api/admin/notify" && m === "GET") {
-          const n = safeParse(await kvGet(env, "notify")) || {};
-          const envTok = String(env.TG_TOKEN || "").trim();
-          return json({ tgChats: String(env.TG_CHAT || n.tgChats || ""), hasToken: !!(envTok || n.tgToken), fromSecret: !!envTok }, 200, cors);
+          return json(await notifyInfo(env, true), 200, cors);
         }
         if (p === "/api/admin/notify" && m === "PUT") {
           const b = await body(req);
-          const n = safeParse(await kvGet(env, "notify")) || {};
-          if (typeof b.tgToken === "string" && b.tgToken.trim()) n.tgToken = b.tgToken.trim();
-          if (b.clearToken) delete n.tgToken;
-          if (typeof b.tgChats === "string") n.tgChats = b.tgChats.replace(/[^\d,\-\s]/g, "").trim();
-          await kvSet(env, "notify", JSON.stringify(n));
+          const n = await notifyLoad(env);
+          if (typeof b.tgToken === "string" && b.tgToken.trim()) { n.tgToken = b.tgToken.trim(); delete n.bot; }
+          if (b.clearToken) { delete n.tgToken; delete n.bot; }
+          if (typeof b.tgChats === "string") {
+            const ids = b.tgChats.replace(/[^\d,\-\s]/g, " ").split(/[,\s]+/).filter(Boolean);
+            const keep = n.chats.filter((c) => ids.indexOf(String(c.id)) >= 0);
+            ids.forEach((id) => { if (!keep.some((c) => String(c.id) === id)) keep.push({ id, name: "" }); });
+            n.chats = keep;
+          }
+          await notifySave(env, n);
           return json({ ok: true }, 200, cors);
+        }
+        if (p === "/api/admin/notify/remove" && m === "POST") {
+          const { id } = await body(req);
+          const n = await notifyLoad(env);
+          n.chats = n.chats.filter((c) => String(c.id) !== String(id));
+          await notifySave(env, n);
+          return json(await notifyInfo(env, false), 200, cors);
+        }
+        if (p === "/api/admin/notify/newcode" && m === "POST") {
+          const n = await notifyLoad(env);
+          n.joinCode = newCode();
+          await notifySave(env, n);
+          return json(await notifyInfo(env, false), 200, cors);
         }
         if (p === "/api/admin/notify/test" && m === "POST") {
           const r = await telegram(env, "✅ Проверка: уведомления с сайта PETRO.POVAR работают.");
@@ -131,6 +147,16 @@ export default {
     } catch (e) {
       return json({ error: "Ошибка сервера: " + (e && e.message || e) }, 500, cors);
     }
+  },
+  // раз в минуту подключает тех, кто открыл ссылку-приглашение бота
+  async scheduled(event, env, ctx) {
+    if (!env.DB) return;
+    await ensureSchema(env);
+    const n = await notifyLoad(env);
+    const tok = botToken(env, n);
+    if (tok && !n.bot) { const me = await tgApi(tok, "getMe"); if (me.ok && me.result) n.bot = me.result.username; }
+    n.cronAt = Date.now();
+    await syncChats(env, n, tok);
   },
 };
 
@@ -231,37 +257,83 @@ function orderMessage(id, kind, name, phone, d, total) {
   if (d.comment) L.push(`💬 ${d.comment}`);
   return L.join("\n");
 }
-async function telegram(env, text) {
+/* ---------- telegram: несколько получателей ---------- */
+function newCode() { return crypto.randomUUID().replace(/-/g, "").slice(0, 10); }
+async function notifyLoad(env) {
   const n = safeParse(await kvGet(env, "notify")) || {};
-  const tok = String(env.TG_TOKEN || "").trim() || String(n.tgToken || "").trim();
+  if (!Array.isArray(n.chats)) {
+    n.chats = String(n.tgChats || "").split(/[,\s]+/).filter(Boolean).map((id) => ({ id, name: "" }));
+  }
+  delete n.tgChats;
+  if (!n.joinCode) n.joinCode = newCode();
+  return n;
+}
+async function notifySave(env, n) { await kvSet(env, "notify", JSON.stringify(n)); }
+function botToken(env, n) { return String(env.TG_TOKEN || "").trim() || String(n.tgToken || "").trim(); }
+async function tgApi(tok, method, payload) {
+  const r = await fetch(`https://api.telegram.org/bot${tok}/${method}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload || {}),
+  });
+  return r.json().catch(() => ({ ok: false, description: "HTTP " + r.status }));
+}
+function chatName(c) {
+  return [c.first_name, c.last_name].filter(Boolean).join(" ") || c.title || (c.username ? "@" + c.username : "");
+}
+/* Подключает тех, кто открыл бота по ссылке-приглашению (/start КОД). */
+async function syncChats(env, n, tok) {
+  if (!tok) { n.syncErr = "no token"; await notifySave(env, n); return 0; }
+  const j = await tgApi(tok, "getUpdates", { offset: n.offset || 0, timeout: 0, allowed_updates: ["message"] });
+  if (!j.ok) { n.syncErr = String(j.description || j.error_code || "getUpdates error").slice(0, 200); await notifySave(env, n); return 0; }
+  delete n.syncErr;
+  let added = 0;
+  for (const u of j.result || []) {
+    n.offset = u.update_id + 1;
+    const msg = u.message; if (!msg || !msg.chat) continue;
+    const text = String(msg.text || "").trim();
+    const mm = text.match(/^\/start(?:@\w+)?\s+(\S+)/);
+    const code = mm ? mm[1] : text;
+    const id = String(msg.chat.id);
+    const known = n.chats.some((c) => String(c.id) === id);
+    if (code === n.joinCode && !known) {
+      n.chats.push({ id, name: chatName(msg.chat), added: Date.now() });
+      added++;
+      await tgApi(tok, "sendMessage", { chat_id: id, text: "✅ Готово! Теперь сюда будут приходить заказы и заявки с сайта PETRO.POVAR." });
+    } else if (/^\/start/.test(text) && !known) {
+      await tgApi(tok, "sendMessage", { chat_id: id, text: "Чтобы получать заказы, попросите у владельца ссылку-приглашение из админки сайта и откройте её." });
+    }
+  }
+  await notifySave(env, n);
+  return added;
+}
+async function notifyInfo(env, sync) {
+  const n = await notifyLoad(env);
+  const tok = botToken(env, n);
+  if (tok && !n.bot) {
+    const me = await tgApi(tok, "getMe");
+    if (me.ok && me.result) n.bot = me.result.username;
+  }
+  if (sync) await syncChats(env, n, tok); else await notifySave(env, n);
+  const extra = String(env.TG_CHAT || "").split(/[,\s]+/).filter(Boolean);
+  return {
+    hasToken: !!tok, fromSecret: !!String(env.TG_TOKEN || "").trim(), bot: n.bot || "",
+    joinLink: n.bot ? `https://t.me/${n.bot}?start=${n.joinCode}` : "",
+    chats: n.chats.map((c) => ({ id: String(c.id), name: c.name || "" })),
+    fixed: extra, tgChats: n.chats.map((c) => c.id).concat(extra).join(","),
+  };
+}
+async function telegram(env, text) {
+  const n = await notifyLoad(env);
+  const tok = botToken(env, n);
   if (!tok) return { ok: false, error: "Не задан токен бота: добавьте секрет TG_TOKEN в Cloudflare" };
-  let chats = String(env.TG_CHAT || n.tgChats || "").split(/[,\s]+/).filter(Boolean);
-  if (!chats.length) chats = await discoverChats(env, tok, n);
-  if (!chats.length) return { ok: false, error: "Откройте бота в Telegram и нажмите «Старт», затем повторите" };
+  await syncChats(env, n, tok);
+  const chats = [...new Set(n.chats.map((c) => String(c.id)).concat(String(env.TG_CHAT || "").split(/[,\s]+/).filter(Boolean)))];
+  if (!chats.length) return { ok: false, error: "Никто не подключён: откройте ссылку-приглашение из админки и нажмите «Старт»" };
   let ok = 0, last = "";
   for (const chat of chats) {
-    const r = await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (j.ok) ok++; else last = j.description || ("HTTP " + r.status);
+    const j = await tgApi(tok, "sendMessage", { chat_id: chat, text, disable_web_page_preview: true });
+    if (j.ok) ok++; else last = j.description || "ошибка";
   }
   return ok ? { ok: true, sent: ok, chats: chats.length } : { ok: false, error: "Telegram: " + last };
-}
-async function discoverChats(env, tok, n) {
-  try {
-    const j = await fetch(`https://api.telegram.org/bot${tok}/getUpdates`).then((r) => r.json());
-    if (!j.ok) return [];
-    const ids = [];
-    (j.result || []).forEach((u) => {
-      const msg = u.message || u.edited_message || u.channel_post || u.my_chat_member || {};
-      const c = msg.chat;
-      if (c && c.id && ids.indexOf(String(c.id)) < 0) ids.push(String(c.id));
-    });
-    if (ids.length) { n.tgChats = ids.join(","); await kvSet(env, "notify", JSON.stringify(n)); }
-    return ids;
-  } catch { return []; }
 }
 
 /* ---------- images ---------- */
