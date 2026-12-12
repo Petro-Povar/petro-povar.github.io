@@ -273,6 +273,8 @@ section{position:relative}
 .seg span{display:inline-flex;align-items:center;height:40px;padding:0 15px;border:1px solid var(--line-d);font-size:.9rem;cursor:pointer;color:var(--on)}
 .seg input:checked+span{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
 .seg input:focus-visible+span{outline:2px solid var(--gold);outline-offset:2px}
+.pick{display:flex;gap:10px;align-items:flex-start;margin:0;padding:12px 14px;border:1px solid var(--gold);font-size:.88rem;line-height:1.45;color:var(--on)}.pick[hidden]{display:none}.pick svg{width:18px;height:18px;flex:none;margin-top:1px;color:var(--gold);fill:none;stroke:currentColor;stroke-width:2}
+#oAddrBox[hidden]{display:none!important}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .req .small{font-size:.86rem;color:var(--on-m)}
 
@@ -589,23 +591,25 @@ dialog::backdrop{background:rgba(15,12,10,.6);backdrop-filter:blur(2px)}
       <div class="prog" id="prog"><i></i></div>
       <p class="pmsg" id="pmsg"></p>
       <form class="form dform" id="ordForm" novalidate>
-        <h4>Куда и когда</h4>
+        <h4 id="ordH">Куда и когда</h4>
         <div class="f"><span class="lbl">Формат</span>
           <div class="seg" role="radiogroup" aria-label="Формат">
             <label><input type="radio" name="format" value="Доставка на дом" checked><span>Доставка на дом</span></label>
+            <label><input type="radio" name="format" value="Самовывоз"><span>Самовывоз</span></label>
             <label><input type="radio" name="format" value="Фуршет"><span>Фуршет</span></label>
             <label><input type="radio" name="format" value="Банкет"><span>Банкет</span></label>
           </div>
         </div>
         <div class="f"><label for="oDate">Дата</label><input id="oDate" name="date" type="date" required><span class="msg" id="oDateMsg">Выберите дату</span></div>
         <span class="hint" id="oDateHint" style="font-size:.8rem;color:var(--muted);margin-top:-6px">Обычный срок — 2–3 дня. Можно выбрать любой день, шеф уточнит.</span>
-        <div class="f"><span class="lbl">Время</span>
+        <div class="f"><span class="lbl" id="oTimeLbl">Время</span>
           <div class="slots" id="slots"></div>
           <div class="slotfoot"><button class="linkbtn" type="button" id="otherTime">Другое время</button><span id="slotNote"></span></div>
           <input id="oTime" name="time" type="time" class="vh">
           <span class="msg" id="oTimeMsg">Выберите время</span>
         </div>
-        <div class="f"><label for="oAddr">Адрес</label><input id="oAddr" name="address" autocomplete="street-address" maxlength="200" placeholder="Улица, дом, квартира"></div>
+        <div class="f" id="oAddrBox"><label for="oAddr">Адрес</label><input id="oAddr" name="address" autocomplete="street-address" maxlength="200" placeholder="Улица, дом, квартира"></div>
+        <p class="pick" id="pickNote" hidden><svg aria-hidden="true"><use href="#i-check"/></svg><span>Самовывоз — заберёте заказ сами. Шеф подтвердит время и пришлёт адрес, откуда забрать.</span></p>
         <div class="two">
           <div class="f"><label for="oName">Имя</label><input id="oName" name="name" autocomplete="name" maxlength="80"><span class="msg">Напишите имя</span></div>
           <div class="f"><label for="oGuests">Гостей</label><input id="oGuests" name="guests" type="number" inputmode="numeric" min="1" max="2000" placeholder="10"></div>
@@ -919,7 +923,7 @@ function done(title,text,wa,clear){
 function onOrder(e){
   e.preventDefault();
   var f=e.target,s=S();
-  var o={kind:"order",format:f.format.value,date:f.date.value,time:f.time.value,address:f.address.value.trim(),guests:f.guests.value,name:f.name.value.trim(),phone:normPhone(f.phone.value),comment:f.comment.value.trim(),website:f.website.value};
+  var o={kind:"order",format:f.format.value,date:f.date.value,time:f.time.value,address:f.format.value==="Самовывоз"?"":f.address.value.trim(),guests:f.guests.value,name:f.name.value.trim(),phone:normPhone(f.phone.value),comment:f.comment.value.trim(),website:f.website.value};
   var err=null;
   bad(f.date,!o.date);if(!o.date)err=err||f.date;
 
@@ -992,7 +996,9 @@ var qT;$("#q").addEventListener("input",function(){clearTimeout(qT);qT=setTimeou
 maskPhone($("#oPhone"));maskPhone($("#rPhone"));
 $("#ordForm").addEventListener("submit",onOrder);
 $("#reqForm").addEventListener("submit",onReq);
-$$("#ordForm [name=format]").forEach(function(r){r.addEventListener("change",updDateMin)});
+function updFormat(){var pk=$("#ordForm").format.value==="Самовывоз";$("#oAddrBox").hidden=pk;$("#pickNote").hidden=!pk;$("#ordH").textContent=pk?"Когда заберёте":"Куда и когда";$("#oTimeLbl").textContent=pk?"Время самовывоза":"Время"}
+$$("#ordForm [name=format]").forEach(function(r){r.addEventListener("change",function(){updDateMin();updFormat()})});
+updFormat();
 $("#oDate").addEventListener("change",dateHint);
 $("#otherTime").addEventListener("click",function(){
   var inp=$("#oTime"),hidden=inp.classList.toggle("vh");

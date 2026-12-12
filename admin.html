@@ -137,6 +137,7 @@ textarea{min-height:90px;resize:vertical;line-height:1.45}
 .help{background:var(--parch);border-radius:12px;padding:12px 14px;font-size:.88rem;line-height:1.5;margin-bottom:12px}
 .help ol{margin:6px 0 0;padding-left:20px}
 @media (min-width:700px){.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}}
+.badge.pickup{background:#F6E7BF;color:#5A4300}.badge.deliv{background:#DBE7FB;color:#1E3A8A}
 </style>
 </head>
 <body>
@@ -353,7 +354,7 @@ function renderOrders(m){
     var editing=editOrd&&editOrd.id===o.id;
     var wa="https://wa.me/"+o.phone+"?text="+encodeURIComponent("Здравствуйте, "+o.name+"! Это шеф Қайыржан (PETRO.POVAR), по вашему "+(o.kind==="order"?"заказу":"обращению")+" №"+o.id+".");
     m.appendChild(h("div.card.ord"+(o.status==="new"?".new":""),{id:"o"+o.id},[
-      h("div.row",null,[h("div.grow",null,[h("h3",null,[(o.kind==="order"?"Заказ":"Заявка")+" №"+o.id,h("span.badge."+o.status,{text:ST[o.status]||o.status})]),h("div.meta",{text:when})]),sel]),
+      h("div.row",null,[h("div.grow",null,[h("h3",null,[(o.kind==="order"?"Заказ":"Заявка")+" №"+o.id,h("span.badge."+o.status,{text:ST[o.status]||o.status}),d.format==="Самовывоз"?h("span.badge.pickup",{text:"🚶 Самовывоз"}):(d.format==="Доставка на дом"?h("span.badge.deliv",{text:"🚗 Доставка"}):null)]),h("div.meta",{text:when})]),sel]),
       h("dl.kv",null,[h("dt",{text:"Имя"}),h("dd",{text:o.name}),h("dt",{text:"Телефон"}),h("dd",{text:pv(o.phone)})].concat(kv)),
       editing?itemsEditor(o):null,
       !editing&&its.length?h("ul",null,its):null,
