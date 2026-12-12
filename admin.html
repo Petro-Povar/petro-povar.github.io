@@ -101,6 +101,24 @@ textarea{min-height:90px;resize:vertical;line-height:1.45}
 .sl.bz small{color:var(--ink);font-weight:600}
 .sl.bz.on{background:var(--wine);color:#fff}.sl.bz.on small{color:#fff}
 .sl.bz.nw::after{content:"новый";font-size:.62rem;font-weight:700;color:#fff;background:#c0392b;border-radius:6px;padding:0 5px}
+.ied{margin:10px 0 2px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--parch)}
+.ied-h{font-weight:700;margin-bottom:6px}
+.ied-r{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.ied-n{min-width:0}.ied-n>span{display:block;font-size:.95rem;line-height:1.25}
+.ied-p{display:flex;align-items:center;gap:4px;margin-top:3px;font-size:.8rem;color:var(--muted)}
+.ied .ied-pr{width:86px;min-height:30px;padding:3px 8px;font-size:14px;border-radius:8px}
+.ied-q{display:flex;align-items:center;gap:6px}.ied-q span{min-width:20px;text-align:center;font-weight:700}
+.ied-q .icon{width:32px;height:32px}
+.ied-r>b{font-size:.92rem;white-space:nowrap}
+.ied-x{width:30px!important;height:30px!important;color:var(--err)!important;font-size:.8rem!important}
+.ied-pk{margin-top:10px}
+.ied-l{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+.ied-it{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid var(--line);background:transparent;font-size:.93rem;cursor:pointer}
+.ied-it:last-child{border-bottom:0}.ied-it:active{background:var(--parch)}
+.ied-it small{display:block;font-size:.75rem;color:var(--muted)}
+.ied-it b{white-space:nowrap}
+.ied-own{display:flex;gap:6px;margin-top:8px}
+@media(max-width:420px){.ied-r{grid-template-columns:1fr auto auto;grid-template-areas:"n n x" "q s s"}.ied-n{grid-area:n}.ied-q{grid-area:q}.ied-r>b{grid-area:s;text-align:right}.ied-x{grid-area:x}}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:.95rem;margin:8px 0}
 .kv dt{color:var(--muted)}.kv dd{margin:0;font-weight:500;word-break:break-word}
 .ord.new{border-color:var(--wine);box-shadow:0 0 0 2px rgba(110,24,32,.12)}
@@ -314,7 +332,7 @@ function loadOrders(silent){
     lastMax=mx;
     var n=counts.new||0,b=$("#newCnt");b.textContent=n;b.classList.toggle("hide",!n);
     document.title=(n?"("+n+") ":"")+"Админка — PETRO.POVAR";
-    if(tab==="orders"||tab==="cal")render();
+    if((tab==="orders"||tab==="cal")&&!editOrd)render();
     var hm=/^#o(\d+)$/.exec(location.hash||"");
     if(hm&&!silent){var oo=orders.find(function(x){return String(x.id)===hm[1]});if(oo){if(tab!=="orders"&&typeof setTab==="function")setTab("orders");ordFilter="all";render();setTimeout(function(){var el=document.getElementById("o"+hm[1]);if(el){el.scrollIntoView({block:"center",behavior:"smooth"});el.style.outline="3px solid #c9a24a";setTimeout(function(){el.style.outline=""},4000)}},80)}try{history.replaceState(null,"",location.pathname)}catch(e){}}
   }).catch(function(e){if(!silent)toast(e.message)});
@@ -332,15 +350,87 @@ function renderOrders(m){
     var kv=[];function add(k,v){if(v){kv.push(h("dt",{text:k}));kv.push(h("dd",{text:v}))}}
     add("Формат",d.format);add("Повод",d.occasion);add("Дата",d.date?d.date.split("-").reverse().join(".")+(d.time?", "+d.time:""):"");add("Адрес",d.address);add("Гостей",d.guests);add("Комментарий",d.comment);
     var its=(d.items||[]).map(function(i){return h("li",null,[h("span",{text:i.name+" × "+i.qty}),h("b",{text:fmt(i.price*i.qty)})])});
+    var editing=editOrd&&editOrd.id===o.id;
     var wa="https://wa.me/"+o.phone+"?text="+encodeURIComponent("Здравствуйте, "+o.name+"! Это шеф Қайыржан (PETRO.POVAR), по вашему "+(o.kind==="order"?"заказу":"обращению")+" №"+o.id+".");
     m.appendChild(h("div.card.ord"+(o.status==="new"?".new":""),{id:"o"+o.id},[
       h("div.row",null,[h("div.grow",null,[h("h3",null,[(o.kind==="order"?"Заказ":"Заявка")+" №"+o.id,h("span.badge."+o.status,{text:ST[o.status]||o.status})]),h("div.meta",{text:when})]),sel]),
       h("dl.kv",null,[h("dt",{text:"Имя"}),h("dd",{text:o.name}),h("dt",{text:"Телефон"}),h("dd",{text:pv(o.phone)})].concat(kv)),
-      its.length?h("ul",null,its):null,
-      its.length?h("div.tot",null,[h("span",{text:"Итого"}),h("span",{text:fmt(o.total)})]):null,
+      editing?itemsEditor(o):null,
+      !editing&&its.length?h("ul",null,its):null,
+      !editing&&its.length?h("div.tot",null,[h("span",{text:"Итого"}),h("span",{text:fmt(o.total)})]):null,
+      !editing&&d.edited?h("div.meta",{text:"Позиции изменены "+new Date(d.edited).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}),style:"margin-top:4px"}):null,
+      !editing?h("button.btn.s.ghost",{type:"button",style:"margin-top:10px;width:100%",text:its.length?"✎ Изменить / добавить позиции":"＋ Добавить позиции",on:{click:function(){editOrd={id:o.id,items:clone(d.items||[]),pick:false,q:"",cat:"all"};render();setTimeout(function(){var el=document.getElementById("o"+o.id);if(el)el.scrollIntoView({block:"start",behavior:"smooth"})},30)}}}):null,
       h("div.row",{style:"margin-top:12px"},[h("a.btn.g.s",{href:wa,target:"_blank",rel:"noopener",text:"WhatsApp"}),h("a.btn.s",{href:"tel:+"+o.phone,text:"Позвонить"}),h("span.grow"),h("button.btn.s.d",{type:"button",text:"Удалить",on:{click:function(){if(!confirm("Удалить "+(o.kind==="order"?"заказ":"заявку")+" №"+o.id+" навсегда?"))return;api("/api/admin/orders/"+o.id,{method:"DELETE"}).then(function(){toast("Удалено");loadOrders()}).catch(function(e){toast(e.message)})}}})])
     ]));
   });
+}
+
+/* редактирование позиций заказа (клиент дозаказал после оформления) */
+var editOrd=null;
+function itemsEditor(o){
+  var E=editOrd,box=h("div.ied");
+  function total(){return E.items.reduce(function(s,i){return s+(+i.price||0)*(+i.qty||0)},0)}
+  function draw(){
+    box.innerHTML="";
+    box.appendChild(h("div.ied-h",{text:"Позиции заказа"}));
+    if(!E.items.length)box.appendChild(h("p.note",{text:"Пока пусто — добавьте блюда или сеты ниже.",style:"margin:6px 0"}));
+    E.items.forEach(function(it,idx){
+      var pr=h("input",{type:"text",inputMode:"numeric",value:String(it.price||0),className:"ied-pr",title:"Цена за 1 шт."});
+      pr.addEventListener("input",function(){it.price=parseInt(pr.value.replace(/\D/g,""))||0;sumEl.textContent=fmt(it.price*it.qty);totEl.textContent=fmt(total())});
+      var sumEl=h("b",{text:fmt(it.price*it.qty)});
+      box.appendChild(h("div.ied-r",null,[
+        h("div.ied-n",null,[h("span",{text:it.name}),h("div.ied-p",null,[pr,h("span",{text:"₸ × "+it.qty})])]),
+        h("div.ied-q",null,[
+          h("button.icon",{type:"button",text:"−",title:"Меньше",on:{click:function(){if(it.qty>1){it.qty--;}else{if(!confirm("Убрать «"+it.name+"» из заказа?"))return;E.items.splice(idx,1)}draw()}}}),
+          h("span",{text:String(it.qty)}),
+          h("button.icon",{type:"button",text:"+",title:"Больше",on:{click:function(){it.qty++;draw()}}})
+        ]),
+        sumEl,
+        h("button.icon.ied-x",{type:"button",text:"✕",title:"Убрать",on:{click:function(){E.items.splice(idx,1);draw()}}})
+      ]));
+    });
+    var totEl=h("span",{text:fmt(total())});
+    box.appendChild(h("div.tot",null,[h("span",{text:"Итого"}),totEl]));
+    if(!E.pick){
+      box.appendChild(h("button.btn.s",{type:"button",style:"width:100%;margin-top:10px",text:"＋ Добавить позицию",on:{click:function(){E.pick=true;draw();setTimeout(function(){var q=box.querySelector(".ied-s");if(q)q.focus()},30)}}}));
+    }else box.appendChild(picker());
+    box.appendChild(h("div.row",{style:"margin-top:12px"},[
+      h("button.btn.p.s",{type:"button",text:"Сохранить",on:{click:function(ev){var b=ev.currentTarget;b.disabled=true;
+        api("/api/admin/orders/"+o.id+"/items",{method:"PUT",body:{items:E.items}}).then(function(j){o.data=o.data||{};o.data.items=j.items;o.data.edited=Date.now();o.total=j.total;editOrd=null;toast("Заказ №"+o.id+" обновлён: "+fmt(j.total));render();loadOrders(true)}).catch(function(e){b.disabled=false;toast(e.message)})}}}),
+      h("button.btn.s.ghost",{type:"button",text:"Отмена",on:{click:function(){editOrd=null;render()}}})
+    ]));
+  }
+  function addItem(id,name,price){
+    var ex=E.items.find(function(i){return id&&i.id===id&&+i.price===+price});
+    if(ex)ex.qty++;else E.items.push({id:id||"",name:name,price:+price||0,qty:1});
+    toast("Добавлено: "+name);draw();
+  }
+  function picker(){
+    var wrap=h("div.ied-pk");
+    var cats=[["all","Все"],["sets","Сеты"]].concat((C&&C.categories||[]).map(function(c){return [c.id,c.name]}));
+    var q=h("input",{type:"text",value:E.q,placeholder:"Поиск блюда…",className:"ied-s"});
+    var list=h("div.ied-l");
+    function fill(){
+      list.innerHTML="";
+      var qq=E.q.trim().toLowerCase(),src=[];
+      if(C){
+        if(E.cat==="all"||E.cat==="sets")(C.sets||[]).forEach(function(x){src.push({id:x.id,name:x.name,price:x.price,sub:"Сет"+(x.persons?" на "+x.persons+" чел.":"")})});
+        if(E.cat!=="sets")(C.dishes||[]).forEach(function(x){if(E.cat!=="all"&&x.cat!==E.cat)return;var c=(C.categories||[]).find(function(k){return k.id===x.cat});src.push({id:x.id,name:x.name,price:x.price,sub:c?c.name:""})});
+      }
+      src=src.filter(function(x){return x.name&&(!qq||x.name.toLowerCase().indexOf(qq)>=0)});
+      if(!src.length)list.appendChild(h("p.note",{text:C?"Ничего не найдено — добавьте свою позицию ниже.":"Меню ещё загружается…",style:"margin:6px 2px"}));
+      src.slice(0,120).forEach(function(x){list.appendChild(h("button.ied-it",{type:"button",on:{click:function(){addItem(x.id,x.name,x.price)}}},[h("span",null,[x.name,x.sub?h("small",{text:x.sub}):null]),h("b",{text:fmt(x.price)})]))});
+    }
+    q.addEventListener("input",function(){E.q=q.value;fill()});
+    var chips=h("div.chips",{style:"margin:8px 0"},cats.map(function(c){return h("button.chip"+(E.cat===c[0]?".on":""),{type:"button",text:c[1],on:{click:function(){E.cat=c[0];[].forEach.call(chips.children,function(b){b.classList.toggle("on",b===this)},this);fill()}}})}));
+    var cn=h("input",{type:"text",placeholder:"Своя позиция, например: доставка"}),cp=h("input",{type:"text",inputMode:"numeric",placeholder:"Цена, ₸",style:"max-width:120px"});
+    wrap.appendChild(q);wrap.appendChild(chips);wrap.appendChild(list);fill();
+    wrap.appendChild(h("div.ied-own",null,[cn,cp,h("button.btn.s",{type:"button",text:"＋",title:"Добавить свою позицию",on:{click:function(){var n=cn.value.trim();if(!n){cn.focus();return}addItem("",n,parseInt(cp.value.replace(/\D/g,""))||0)}}})]));
+    wrap.appendChild(h("button.btn.s.ghost",{type:"button",style:"width:100%;margin-top:8px",text:"Свернуть список",on:{click:function(){E.pick=false;draw()}}}));
+    return wrap;
+  }
+  draw();
+  return box;
 }
 
 /* calendar */

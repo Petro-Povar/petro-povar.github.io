@@ -78,6 +78,8 @@ export default {
           await env.DB.prepare("UPDATE orders SET status=? WHERE id=?").bind(status, +om[1]).run();
           return json({ ok: true }, 200, cors);
         }
+        const oi = p.match(/^\/api\/admin\/orders\/(\d+)\/items$/);
+        if (oi && m === "PUT") return saveOrderItems(req, env, +oi[1], cors);
         if (om && m === "DELETE") {
           await env.DB.prepare("DELETE FROM orders WHERE id=?").bind(+om[1]).run();
           return json({ ok: true }, 200, cors);
@@ -173,6 +175,27 @@ async function createOrder(req, env, ctx, cors) {
   const id = res.meta.last_row_id;
   ctx.waitUntil(telegram(env, orderMessage(id, kind, name, phone, data, total)).catch(() => {}));
   return json({ id }, 200, cors);
+}
+/* Админ меняет позиции заказа: клиент что-то добавил после оформления */
+async function saveOrderItems(req, env, id, cors) {
+  const row = await env.DB.prepare("SELECT data FROM orders WHERE id=?").bind(id).first();
+  if (!row) return json({ error: "Заказ не найден" }, 404, cors);
+  const b = await body(req);
+  const items = [];
+  let total = 0;
+  for (const it of (Array.isArray(b.items) ? b.items : []).slice(0, 150)) {
+    const name = clip(it.name, 100);
+    if (!name) continue;
+    const qty = Math.max(1, Math.min(999, parseInt(it.qty) || 1));
+    const price = Math.max(0, Math.min(100000000, parseInt(it.price) || 0));
+    items.push({ id: clip(it.id, 20), name, price, qty });
+    total += price * qty;
+  }
+  const data = safeParse(row.data) || {};
+  data.items = items;
+  data.edited = Date.now();
+  await env.DB.prepare("UPDATE orders SET data=?, total=? WHERE id=?").bind(JSON.stringify(data), total, id).run();
+  return json({ ok: true, items, total }, 200, cors);
 }
 async function activeSlots(env) {
   const { results } = await env.DB.prepare("SELECT data FROM orders WHERE status IN ('new','confirmed') ORDER BY id DESC LIMIT 500").all();
