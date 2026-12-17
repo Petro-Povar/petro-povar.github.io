@@ -79,6 +79,7 @@ textarea{min-height:90px;resize:vertical;line-height:1.45}
 .ph.wide{width:100%;height:auto;aspect-ratio:16/9;border-radius:12px}
 .ph .up{position:absolute;inset:0;background:rgba(0,0,0,.45);color:#fff;display:grid;place-items:center;font-size:.75rem;font-weight:600}
 .dish .nm{font-weight:700}
+.cm{margin-top:10px}.cm .f{margin:0}.cm textarea{min-height:72px;field-sizing:content}
 .pr{display:flex;align-items:center;gap:8px}
 .pr input{max-width:150px}
 .pr span{font-weight:700;color:var(--muted)}
@@ -493,7 +494,7 @@ function renderMenu(m){
     h("div",{style:"margin-bottom:10px"},[sw(cat,"hidden","Скрыть категорию на сайте")]),
     h("div.row",null,[h("button.btn.s.ghost",{type:"button",text:"← Левее",on:{click:function(){mv(cats,ci,-1)}}}),h("button.btn.s.ghost",{type:"button",text:"Правее →",on:{click:function(){mv(cats,ci,1)}}}),h("span.grow"),h("button.btn.s.d",{type:"button",text:"Удалить",on:{click:function(){var n=C.dishes.filter(function(d){return d.cat===cat.id}).length;if(!confirm(n?"Удалить категорию «"+cat.name+"» и "+n+" блюд в ней?":"Удалить категорию «"+cat.name+"»?"))return;C.dishes=C.dishes.filter(function(d){return d.cat!==cat.id});C.categories.splice(ci,1);menuCat=null;dirty();render()}}})])
   ]));
-  m.appendChild(h("p.note",{text:"Изменения сохраняются сами и сразу появляются на сайте. Нажмите на фото, чтобы поставить своё. Лучше всего горизонтальный снимок, блюдо по центру: на сайте фото показывается крупно."}));
+  m.appendChild(h("p.note",{text:"Изменения сохраняются сами и сразу появляются на сайте. Комментарий гости увидят под названием блюда. Нажмите на фото, чтобы поставить своё. Лучше всего горизонтальный снимок, блюдо по центру: на сайте фото показывается крупно."}));
   var ds=C.dishes.filter(function(d){return d.cat===cat.id});
   ds.forEach(function(d){m.appendChild(dishCard(d,ds))});
   m.appendChild(h("button.btn.p",{type:"button",text:"＋ Добавить блюдо",style:"width:100%;margin-top:6px",on:{click:function(){var d={id:uid("d"),cat:cat.id,name:"Новое блюдо",desc:"",portion:"",price:0,img:""};C.dishes.push(d);dirty();render();var all=document.querySelectorAll(".dish input.nm");var el=all[all.length-1];if(el){el.scrollIntoView({block:"center"});el.select()}}}}));
@@ -506,7 +507,6 @@ function dishCard(d,siblings){
   sel.addEventListener("change",function(){d.cat=sel.value;dirty();render()});
   var idx=C.dishes.indexOf(d);
   function moveIn(dir){var i=siblings.indexOf(d),j=i+dir;if(j<0||j>=siblings.length)return;var a=C.dishes.indexOf(siblings[i]),b=C.dishes.indexOf(siblings[j]);var t=C.dishes[a];C.dishes[a]=C.dishes[b];C.dishes[b]=t;dirty();render()}
-  more.appendChild(inp(d,"desc",{label:"Состав / описание",area:true,rows:2}));
   more.appendChild(h("div.two",null,[inp(d,"portion",{label:"Порция",ph:"например: 5 шт, 1 кг, на 12 человек"}),h("label.f",null,[h("span",{text:"Категория"}),sel])]));
   more.appendChild(h("div.row",null,[h("button.btn.s.ghost",{type:"button",text:"↑ Выше",on:{click:function(){moveIn(-1)}}}),h("button.btn.s.ghost",{type:"button",text:"↓ Ниже",on:{click:function(){moveIn(1)}}}),d.img?h("button.btn.s.ghost",{type:"button",text:"Убрать фото",on:{click:function(){if(!confirm("Убрать фото?"))return;d.img="";dirty();render()}}}):null,h("span.grow"),h("button.btn.s.d",{type:"button",text:"Удалить блюдо",on:{click:function(){if(!confirm("Удалить «"+d.name+"»?"))return;C.dishes.splice(C.dishes.indexOf(d),1);dirty();render()}}})]));
   var tg=h("button.btn.s.ghost",{type:"button",text:"Подробнее",on:{click:function(){moreOpen=!moreOpen;more.classList.toggle("hide",!moreOpen);tg.textContent=moreOpen?"Свернуть":"Подробнее"}}});
@@ -514,6 +514,7 @@ function dishCard(d,siblings){
   card.appendChild(h("div",null,[
     inp(d,"name",{cls:"nm",ph:"Название"}),
     h("div.pr",{style:"margin-top:8px"},[inp(d,"price",{num:true,cls:"price",ph:"Цена"}),h("span",{text:"₸"})]),
+    h("div.cm",null,[inp(d,"desc",{label:"Комментарий под блюдом",area:true,rows:2,ph:"Состав, вес, с чем подаётся"})]),
     h("div.row",{style:"margin-top:10px;gap:14px"},[sw(d,"soldout","Нет в наличии",false,function(){card.classList.toggle("off",!!(d.hidden||d.soldout))}),sw(d,"hidden","Скрыть",false,function(){card.classList.toggle("off",!!(d.hidden||d.soldout))}),h("span.grow"),tg]),
     more
   ]));
@@ -532,6 +533,7 @@ function renderSets(m){
       photo(s,"img",true),
       h("div",{style:"margin-top:12px"},[inp(s,"name",{label:"Название сета"})]),
       h("div.two",null,[inp(s,"price",{label:"Цена, ₸",num:true,cls:"price"}),inp(s,"persons",{label:"На сколько человек",num:true})]),
+      inp(s,"desc",{label:"Комментарий к сету",area:true,rows:2,ph:"Например: посуда и доставка включены"}),
       groups,
       h("div.row",{style:"margin-top:6px"},[h("button.btn.s",{type:"button",text:"＋ Раздел",on:{click:function(){s.groups=s.groups||[];s.groups.push({title:"",items:[]});dirty();render()}}}),sw(s,"soldout","Нет в наличии"),sw(s,"hidden","Скрыть"),h("span.grow"),h("button.icon",{type:"button",text:"↑",on:{click:function(){mv(C.sets,i,-1)}}}),h("button.icon",{type:"button",text:"↓",on:{click:function(){mv(C.sets,i,1)}}}),h("button.btn.s.d",{type:"button",text:"Удалить",on:{click:function(){if(!confirm("Удалить сет «"+s.name+"»?"))return;C.sets.splice(i,1);dirty();render()}}})])
     ]));

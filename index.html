@@ -140,6 +140,7 @@ section{position:relative}
 .set .price{position:absolute;left:0;bottom:0;background:var(--night);color:var(--gold);font:600 1.2rem/1 var(--sans);letter-spacing:.01em;padding:12px 18px 11px}
 .set .body{padding:24px 22px 22px;display:flex;flex-direction:column;flex:1}
 .set h3{font-size:2rem}
+.set .cm{margin:-6px 0 16px;font-size:.94rem;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere}
 .set .for{color:var(--muted);font-size:.92rem;margin:4px 0 16px}
 .set dl{margin:0 0 20px;display:grid;gap:12px}
 .set dt{font:italic 600 1.12rem/1.2 var(--serif);color:var(--accent)}
@@ -188,7 +189,7 @@ button.ph{cursor:zoom-in}
 .dish .ph i{font:italic 500 3.2rem/1 var(--serif);color:var(--gold);opacity:.8}
 .dish .bd{padding:15px 16px 4px;flex:1}
 .dish h4{font-size:1.5rem;line-height:1.1;font-weight:600}
-.dish p{margin:6px 0 0;font-size:.92rem;line-height:1.45;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.dish p{margin:6px 0 0;font-size:.92rem;line-height:1.45;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere}
 .dish .por{display:inline-block;margin-top:7px;font-size:.84rem;font-weight:600;color:var(--accent)}
 .dish .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px 16px}
 .dish .tag{font:700 1.25rem/1 var(--sans);color:var(--ink);white-space:nowrap}
@@ -764,7 +765,7 @@ function renderSets(){
       return "<div><dt>"+esc(gr.title)+"</dt><dd><ul>"+(gr.items||[]).map(function(i){return "<li>"+esc(i)+"</li>"}).join("")+"</ul></dd></div>";
     }).join("");
     return '<article class="set"><div class="pic">'+(s.img?'<img src="'+src(s.img)+'" alt="'+esc(s.name)+'" loading="lazy" width="560" height="350">':"")+'<span class="price">'+fmt(s.price)+'</span></div>'+
-      '<div class="body"><h3>'+esc(s.name)+'</h3><p class="for">на '+esc(s.persons||10)+' '+plural(+s.persons||10,"человека","человек","человек")+'</p><dl>'+groups+'</dl><div class="foot" data-q="'+esc(s.id)+'">'+qtyHtml(s.id,true)+'</div></div></article>';
+      '<div class="body"><h3>'+esc(s.name)+'</h3><p class="for">на '+esc(s.persons||10)+' '+plural(+s.persons||10,"человека","человек","человек")+'</p>'+(s.desc?'<p class="cm">'+esc(s.desc)+'</p>':"")+'<dl>'+groups+'</dl><div class="foot" data-q="'+esc(s.id)+'">'+qtyHtml(s.id,true)+'</div></div></article>';
   }).join("");
 }
 var activeCat=null;
