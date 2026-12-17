@@ -72,8 +72,9 @@ textarea{min-height:90px;resize:vertical;line-height:1.45}
 .sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .sw input:checked{background:var(--wine)}
 .sw input:checked::after{left:19px}
-.dish{display:grid;grid-template-columns:72px 1fr;gap:12px}
-.ph{position:relative;width:72px;height:72px;border-radius:50%;overflow:hidden;background:var(--parch);border:2px dashed var(--line);display:grid;place-items:center;color:var(--muted);font-size:.7rem;text-align:center;line-height:1.2;cursor:pointer;flex:none;padding:0}
+.dish{display:grid;grid-template-columns:132px 1fr;gap:12px}
+@media(max-width:430px){.dish{grid-template-columns:1fr}.dish>.ph{width:100%!important}}
+.ph{position:relative;width:132px;height:auto;aspect-ratio:4/3;align-self:start;border-radius:10px;overflow:hidden;background:var(--parch);border:2px dashed var(--line);display:grid;place-items:center;color:var(--muted);font-size:.7rem;text-align:center;line-height:1.2;cursor:pointer;flex:none;padding:0}
 .ph img{width:100%;height:100%;object-fit:cover}
 .ph.wide{width:100%;height:auto;aspect-ratio:16/9;border-radius:12px}
 .ph .up{position:absolute;inset:0;background:rgba(0,0,0,.45);color:#fff;display:grid;place-items:center;font-size:.75rem;font-weight:600}
@@ -286,7 +287,7 @@ function photo(obj,key,wide){
   var b=h("button.ph"+(wide?".wide":""),{type:"button",title:"Заменить фото"});
   function draw(){b.innerHTML="";if(obj[key])b.appendChild(h("img",{src:obj[key],alt:""}));else b.appendChild(document.createTextNode("+ фото"))}
   draw();
-  b.addEventListener("click",function(){pickImage(wide?1600:900,function(url){obj[key]=url;draw();dirty()},b)});
+  b.addEventListener("click",function(){pickImage(wide?1600:1400,function(url){obj[key]=url;draw();dirty()},b)});
   var wrap=h("div",null,[b]);
   if(wide)wrap.appendChild(h("button.btn.s.ghost",{type:"button",text:"Убрать фото",style:"margin-top:6px",on:{click:function(){if(!obj[key])return;if(!confirm("Убрать фото?"))return;obj[key]="";draw();dirty()}}}));
   return wrap;
@@ -492,7 +493,7 @@ function renderMenu(m){
     h("div",{style:"margin-bottom:10px"},[sw(cat,"hidden","Скрыть категорию на сайте")]),
     h("div.row",null,[h("button.btn.s.ghost",{type:"button",text:"← Левее",on:{click:function(){mv(cats,ci,-1)}}}),h("button.btn.s.ghost",{type:"button",text:"Правее →",on:{click:function(){mv(cats,ci,1)}}}),h("span.grow"),h("button.btn.s.d",{type:"button",text:"Удалить",on:{click:function(){var n=C.dishes.filter(function(d){return d.cat===cat.id}).length;if(!confirm(n?"Удалить категорию «"+cat.name+"» и "+n+" блюд в ней?":"Удалить категорию «"+cat.name+"»?"))return;C.dishes=C.dishes.filter(function(d){return d.cat!==cat.id});C.categories.splice(ci,1);menuCat=null;dirty();render()}}})])
   ]));
-  m.appendChild(h("p.note",{text:"Изменения сохраняются сами и сразу появляются на сайте. Нажмите на кружок, чтобы поставить фото."}));
+  m.appendChild(h("p.note",{text:"Изменения сохраняются сами и сразу появляются на сайте. Нажмите на фото, чтобы поставить своё. Лучше всего горизонтальный снимок, блюдо по центру: на сайте фото показывается крупно."}));
   var ds=C.dishes.filter(function(d){return d.cat===cat.id});
   ds.forEach(function(d){m.appendChild(dishCard(d,ds))});
   m.appendChild(h("button.btn.p",{type:"button",text:"＋ Добавить блюдо",style:"width:100%;margin-top:6px",on:{click:function(){var d={id:uid("d"),cat:cat.id,name:"Новое блюдо",desc:"",portion:"",price:0,img:""};C.dishes.push(d);dirty();render();var all=document.querySelectorAll(".dish input.nm");var el=all[all.length-1];if(el){el.scrollIntoView({block:"center"});el.select()}}}}));
