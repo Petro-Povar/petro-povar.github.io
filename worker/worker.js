@@ -9,6 +9,13 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS orders_created ON orders(created)",
   "CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, mime TEXT, data TEXT, size INTEGER, created INTEGER)",
 ];
+const KZ = "https://zayavki.sitemakerkz.com/index.php/petro-povar";
+const ADMIN_URL = "https://petro-povar.github.io/admin.html";
+/* запрос правда от казахстанского сервера? код одноразовый, проверяем у него самого */
+async function fromKz(code) {
+  if (!/^[0-9a-f]{40}$/.test(String(code || ""))) return false;
+  try { const r = await fetch(KZ + "/api/once", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) }); return r.ok && (await r.json()).ok === true; } catch { return false; }
+}
 let schemaReady = false;
 const STATUSES = ["new", "confirmed", "done", "cancelled"];
 const enc = new TextEncoder();
@@ -33,6 +40,22 @@ export default {
       if (p.startsWith("/img/") && m === "GET") return serveImage(env, p.slice(5), cors);
       if (p === "/api/order" && m === "POST") return createOrder(req, env, ctx, cors);
 
+      // ---- заявки хранятся в Казахстане: оттуда приходит только номер ----
+      if (p === "/api/kz-notify" && m === "POST") {
+        const b = await body(req);
+        if (!(await fromKz(b.code))) return json({ error: "Не найдено" }, 404, cors);
+        const id = parseInt(b.id) || 0;
+        const r = await telegram(env, (b.kind === "request" ? "🎉 Новая заявка №" : "🛒 Новый заказ №") + id + "\n\nИмя, телефон и состав — в админке:\n" + ADMIN_URL);
+        return json(r, r.ok ? 200 : 502, cors);
+      }
+      /*EXPORT*/
+      if (p === "/api/kz-export" && m === "POST") {
+        const b = await body(req);
+        if (!(await fromKz(b.code))) return json({ error: "Не найдено" }, 404, cors);
+        const { results } = await env.DB.prepare("SELECT id,created,kind,status,name,phone,data,total,ip FROM orders ORDER BY id").all();
+        return json({ orders: results }, 200, cors);
+      }
+      /*/EXPORT*/
       // ---- admin ----
       if (p === "/api/admin/status" && m === "GET") {
         return json({ hasPassword: !!(await kvGet(env, "auth")) }, 200, cors);
