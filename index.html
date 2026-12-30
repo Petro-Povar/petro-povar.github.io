@@ -695,6 +695,7 @@ dialog::backdrop{background:rgba(15,12,10,.6);backdrop-filter:blur(2px)}
 "use strict";
 var $=function(s,r){return (r||document).querySelector(s)}, $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
 var API=(window.PP_API||"").replace(/\/+$/,"");
+var KZ=(window.PP_KZ||API).replace(/\/+$/,""); // заявки с именами и телефонами — база в Казахстане
 var DEF=window.PP_DEFAULT;
 var LS={get:function(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 var C=null, cart=LS.get("pp_cart",{})||{};
@@ -876,13 +877,13 @@ function ruDate(iso){if(!iso)return "";var p=iso.split("-");return p[2]+"."+p[1]
 function bad(el,on){var f=el.closest(".f");if(f)f.classList.toggle("bad",!!on);if(on)el.setAttribute("aria-invalid","true");else el.removeAttribute("aria-invalid")}
 function post(path,body,ms){
   var ctl="AbortController" in window?new AbortController():null;var t=setTimeout(function(){ctl&&ctl.abort()},ms||12000);
-  return fetch(API+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ctl&&ctl.signal}).then(function(r){clearTimeout(t);return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.error||("HTTP "+r.status));return j})});
+  return fetch(KZ+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ctl&&ctl.signal}).then(function(r){clearTimeout(t);return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.error||("HTTP "+r.status));return j})});
 }
 var busy={};
 function slotTimes(){var a=[],h;for(h=10;h<=23;h++)a.push((h<10?"0":"")+h+":00");return a}
 function loadBusy(){
   if(!API)return Promise.resolve();
-  return fetch(API+"/api/busy",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){busy={};(j.busy||[]).forEach(function(k){busy[k]=1})}).catch(function(){});
+  return fetch(KZ+"/api/busy",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){busy={};(j.busy||[]).forEach(function(k){busy[k]=1})}).catch(function(){});
 }
 function renderSlots(){
   var d=$("#oDate").value,cur=$("#oTime").value,n=0;

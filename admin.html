@@ -188,6 +188,7 @@ textarea{min-height:90px;resize:vertical;line-height:1.45}
 (function(){
 "use strict";
 var API=(window.PP_API||"").replace(/\/+$/,"");
+var KZ=(window.PP_KZ||"").replace(/\/+$/,"");
 var $=function(s,r){return (r||document).querySelector(s)};
 var TK="pp_admin_token";
 var token=localStorage.getItem(TK)||"";
@@ -211,7 +212,8 @@ function h(sel,attrs,kids){
 /* ---------- api ---------- */
 function api(path,opt){
   opt=opt||{};var headers={"Content-Type":"application/json"};if(token)headers.Authorization="Bearer "+token;
-  return fetch(API+path,{method:opt.method||"GET",headers:headers,body:opt.body!=null?(typeof opt.body==="string"?opt.body:JSON.stringify(opt.body)):undefined,cache:"no-store"})
+  var kz=KZ&&path.indexOf("/api/admin/orders")===0;if(kz&&token)headers["X-Auth"]="Bearer "+token;
+  return fetch((kz?KZ:API)+path,{method:opt.method||"GET",headers:headers,body:opt.body!=null?(typeof opt.body==="string"?opt.body:JSON.stringify(opt.body)):undefined,cache:"no-store"})
     .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(r.status===401&&path.indexOf("/api/admin/login")<0&&path.indexOf("/api/admin/setup")<0){logout();throw new Error(j.error||"Войдите заново")}if(!r.ok)throw new Error(j.error||("Ошибка "+r.status));return j})});
 }
 function logout(){token="";localStorage.removeItem(TK);boot()}
